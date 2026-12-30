@@ -90,12 +90,12 @@ function abas(){
 /* calculadora de material: medidas e rendimentos ficam guardados neste aparelho */
 const CAMPOS=[
  ["Medidas",[["larg","Largura (m)"],["comp","Comprimento (m)"],["sobe","Subida na parede (cm)"],["sobra","Sobra (%)"]]],
- ["Rolo de manta",[["rl","Largura do rolo (m)"],["rc","Comprimento do rolo (m)"],["tr","Transpasse (cm)"]]],
- ["Primer",[["pc","Consumo por demão (L/m²)"],["pd","Demãos"],["pe","Embalagem (L)"]]],
- ["Asfalto",[["ac","Consumo por demão (kg/m²)"],["ad","Demãos"],["ae","Embalagem (kg)"]]],
- ["Cimentício",[["cc","Consumo por demão (kg/m²)"],["cd","Demãos"],["ce","Caixa (kg)"]]]];
+ ["Rolo de manta",[["rl","Largura do rolo (m)"],["rc","Comprimento do rolo (m)"],["tr","Transpasse (cm)"],["xm","Rolos a mais (perdas)"]]],
+ ["Primer",[["pc","Consumo por demão (L/m²)"],["pd","Demãos"],["pe","Embalagem (L)"],["xp","Baldes a mais (perdas)"]]],
+ ["Asfalto",[["ac","Consumo por demão (kg/m²)"],["ad","Demãos"],["ae","Saco usado na obra",["5","15","20"]],["xa","Sacos a mais (perdas)"]]],
+ ["Cimentício",[["cc","Consumo por demão (kg/m²)"],["cd","Demãos"],["ce","Caixa (kg)"],["xc","Caixas a mais (perdas)"]]]];
 /* padrão da equipe: Denvermanta, Primer Acqua, Poliasfalto e SikaTop Flex */
-const PADRAO={rl:"1",rc:"10",tr:"10",pc:"0,4",pd:"1",pe:"18",ac:"3",ad:"1",ae:"20",cc:"1",cd:"4",ce:"18"};
+const PADRAO={rl:"1",rc:"10",tr:"10",pc:"0,4",pd:"1",pe:"18",ac:"3",ad:"1",ae:"20",cc:"1",cd:"4",ce:"18",xm:"2",xp:"1",xa:"2",xc:"1"};
 const num=v=>{const t=String(v).trim().replace(",",".");const n=Number(t);return t!==""&&n>=0&&isFinite(n)?n:NaN};
 const br=n=>n.toLocaleString("pt-BR",{maximumFractionDigits:2});
 const teto=n=>Math.ceil(n-1e-9);
@@ -114,7 +114,11 @@ function materiais(){
  const inp={},saida=el("div",{id:"resultado"});
  const f=el("form",{onsubmit:e=>e.preventDefault()});
  for(const [titulo,l] of CAMPOS){
-  const g=el("div",{className:"duas"},...l.map(([k,n])=>{inp[k]=el("input",{id:"m-"+k,inputMode:"decimal",autocomplete:"off",value:salvo[k]??PADRAO[k]??""});return el("label",null,n,inp[k])}));
+  const g=el("div",{className:"duas"},...l.map(([k,n,op])=>{
+   const v=salvo[k]??PADRAO[k]??"";
+   inp[k]=op?el("select",{id:"m-"+k},...op.map(o=>el("option",{value:o,textContent:o+" kg"}))):el("input",{id:"m-"+k,inputMode:"decimal",autocomplete:"off",value:v});
+   if(op)inp[k].value=op.includes(v)?v:PADRAO[k];
+   return el("label",null,n,inp[k])}));
   f.append(el("h2",{textContent:titulo}),g);
   if(titulo==="Medidas")f.append(saida);
  }
@@ -124,17 +128,21 @@ function materiais(){
   const r=calcular(v);
   const q=(n,u)=>Number.isFinite(n)?br(n)+u:"—";
   const linha=(a,b)=>el("div",null,el("dt",{textContent:a}),el("dd",{textContent:b}));
-  const com=(n,u,p,nome)=>q(n,u)+(Number.isFinite(p)?" ("+p+" "+nome+(p===1?"":"s")+")":"");
+  /* unidades a comprar = calculado + extra para perdas */
+  const compra=(n,x,um,varios)=>{if(!Number.isFinite(n))return"—";x=x>0?teto(x):0;const t=n+x;
+   return t+" "+(t===1?um:varios)+(x?" ("+n+" + "+x+" de perda)":"")};
   saida.replaceChildren(el("h2",{textContent:"Resultado"}),el("dl",null,
    linha("Área total",q(r.area," m²")),
    linha("Área com sobra",q(r.total," m²")),
-   linha("Rolos de manta",q(r.rolos,"")),
-   linha("Primer",com(r.primer," L",r.latas,"lata")),
-   linha("Asfalto",com(r.asfalto," kg",r.emb,"embalagem").replace("embalagems","embalagens")),
-   linha("Cimentício",q(r.caixas,r.caixas===1?" caixa":" caixas"))),
+   linha("Rolos de manta",compra(r.rolos,v.xm,"rolo","rolos")),
+   linha("Primer",q(r.primer," L")),
+   linha("Baldes de primer",compra(r.latas,v.xp,"balde","baldes")),
+   linha("Asfalto",q(r.asfalto," kg")),
+   linha("Sacos de "+q(v.ae," kg"),compra(r.emb,v.xa,"saco","sacos")),
+   linha("Cimentício",compra(r.caixas,v.xc,"caixa","caixas"))),
    el("small",{textContent:"Cada rolo cobre "+q(r.rolo," m²")+" já descontando o transpasse. Consumos abaixo são o padrão da equipe e podem ser alterados."}));
  }
- f.oninput=atualizar;atualizar();
+ f.oninput=f.onchange=atualizar;atualizar();
  $("tela").replaceChildren(f);scrollTo(0,0);
 }
 function render(){
