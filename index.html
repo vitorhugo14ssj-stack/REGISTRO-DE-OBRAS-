@@ -183,8 +183,8 @@ function formCliente(x){
 }
 
 /* calculadora de material: só as medidas são digitadas; consumos, embalagens e perdas são fixos */
-const PADRAO={rl:1,rc:10,tr:10,pc:0.4,pd:1,pe:18,ac:3,ad:1,cc:1,cd:4,ce:18,xm:2,xp:1,xa:2,xc:1};
-const MEDIDAS=[["larg","Largura (m)"],["comp","Comprimento (m)"],["sobe","Rodapé (cm)"]];
+const PADRAO={rl:1,rc:10,tr:10,pc:0.4,pd:1,pe:18,ac:3,ad:1,cc:1,cd:4,ce:18,xa:1,xc:1};
+const MEDIDAS=[["larg","Largura (m)"],["comp","Comprimento (m)"],["sobe","Rodapé (cm)"],["tr","Transpasse (cm)"]];
 let sistemaCalc="Manta",barra=5;
 const num=v=>{const t=String(v).trim().replace(",",".");const n=Number(t);return t!==""&&n>=0&&isFinite(n)?n:NaN};
 const br=n=>n.toLocaleString("pt-BR",{maximumFractionDigits:2});
@@ -192,10 +192,11 @@ const teto=n=>Math.ceil(n-1e-9);
 function calcular(v,kg){
  const P=PADRAO;
  const area=v.larg>0&&v.comp>0?v.larg*v.comp+2*(v.larg+v.comp)*(v.sobe||0)/100:NaN;
- const t=P.tr/100,rolo=(P.rl-t)*(P.rc-t);
+ /* o transpasse desconta da largura do rolo; 1 rolo de perda só acima de 10 rolos */
+ const t=(Number.isFinite(v.tr)?v.tr:P.tr)/100,util=(P.rl-t)*P.rc,base=util>0?teto(area/util):NaN;
  return{area,
-  rolos:teto(area/rolo)+P.xm,
-  baldes:teto(area*P.pc*P.pd/P.pe)+P.xp,
+  rolos:base>10?base+1:base,
+  baldes:teto(area*P.pc*P.pd/P.pe),
   barras:teto(area*P.ac*P.ad/kg)+P.xa,
   caixas:teto(area*P.cc*P.cd/P.ce)+P.xc};
 }
@@ -210,7 +211,7 @@ function materiais(){
   [...g.children].forEach((x,i)=>x.setAttribute("aria-pressed",opcoes[i][0]===atual));
   return g};
  const medidas=el("div",{className:"duas"},...MEDIDAS.map(([k,n])=>{
-  inp[k]=el("input",{id:"m-"+k,inputMode:"decimal",autocomplete:"off",value:salvo[k]??""});return el("label",null,n,inp[k])}));
+  inp[k]=el("input",{id:"m-"+k,inputMode:"decimal",autocomplete:"off",value:salvo[k]??(k==="tr"?String(PADRAO.tr):"")});return el("label",{id:"l-"+k},n,inp[k])}));
  const sistema=grupo("Sistema",[["Manta","Manta"],["Cimentício","Cimentício"]],sistemaCalc,v=>sistemaCalc=v);
  const saco=el("select",{id:"m-barra"},...[5,15,20,25].map(n=>el("option",{value:n,textContent:n+" kg"})));
  saco.value=barra;
@@ -218,13 +219,13 @@ function materiais(){
  const tamanho=el("label",{id:"tamanho"},"Tamanho da barra de asfalto",saco);
  /* limpa as medidas e volta para a barra de 5 kg; o sistema escolhido continua */
  const limpar=el("button",{type:"button",id:"limpar",textContent:"Limpar",onclick:()=>{
-  for(const k in inp)inp[k].value="";barra=5;saco.value=barra;atualizar()}});
+  for(const k in inp)inp[k].value=k==="tr"?String(PADRAO.tr):"";barra=5;saco.value=barra;atualizar()}});
  const f=el("form",{onsubmit:e=>e.preventDefault()},el("h2",{textContent:"Medidas"}),medidas,sistema,tamanho,saida,limpar);
  function atualizar(){
   const guardar={},v={};for(const k in inp){guardar[k]=inp[k].value;v[k]=num(inp[k].value)}
   try{localStorage.setItem("rr-materiais-2",JSON.stringify(guardar))}catch(e){}
   const r=calcular(v,barra),manta=sistemaCalc==="Manta";
-  tamanho.hidden=!manta;
+  tamanho.hidden=!manta;inp.tr.parentNode.hidden=!manta;
   const total=(n,um,varios)=>Number.isFinite(n)?br(n)+" "+(n===1?um:varios):"—";
   const linha=(a,b)=>el("div",null,el("dt",{textContent:a}),el("dd",{textContent:b}));
   saida.replaceChildren(el("h2",{textContent:"Resultado"}),el("dl",null,
