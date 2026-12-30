@@ -122,7 +122,7 @@ function listaClientes(){
  const t=$("tela");t.replaceChildren(el("h2",{textContent:"Clientes"}));
  if(!clientes.length)t.append(el("p",{textContent:"Nenhum cliente ainda. Toque no + para anotar o primeiro."}));
  for(const x of clientes)t.append(el("button",{className:"item",onclick:()=>verCliente(x)},
-  el("div",null,el("strong",{textContent:x.nome}),el("small",{textContent:x.endereco||"Sem endereço"}))));
+  el("div",null,el("strong",{textContent:x.nome}),el("small",{textContent:[x.tipo,x.endereco||"Sem endereço"].filter(Boolean).join(" · ")}))));
  scrollTo(0,0);
 }
 function verCliente(x){
@@ -146,7 +146,7 @@ function verCliente(x){
  if(admin)acoes.append(del);
  const t=$("tela");
  t.replaceChildren(el("button",{textContent:"‹ Voltar",onclick:listaClientes}),el("h2",{textContent:x.nome}),
-  el("dl",null,linha("Endereço",x.endereco),linha("Como chegar",x.como_chegar)));
+  el("dl",null,linha("Tipo",x.tipo),linha("Endereço",x.endereco),linha("Ponto de referência",x.como_chegar)));
  if(x.endereco)t.append(link("Abrir no mapa","https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(x.endereco)));
  t.append(el("h2",{textContent:"Contatos"}),seg,quadro,acoes);
  mostrar();scrollTo(0,0);
@@ -159,11 +159,13 @@ function formCliente(x){
  const como=el("textarea",{id:"cComo",rows:3,maxLength:1000,value:x?.como_chegar||""});
  const tel=fone(x?.telefone),mestre=campo(x?.mestre_nome,120,{id:"cMestre"}),mtel=fone(x?.mestre_telefone);
  tel.id="cTel";mtel.id="cMTel";
+ const tipo=el("select",{id:"cTipo"},el("option",{value:"",textContent:"Escolha"}),...["Condomínio","Prédio","Casa"].map(n=>el("option",{textContent:n})));
+ tipo.value=x?.tipo||"";
  const rot=(n,e)=>el("label",null,n,e);
  const salvar=el("button",{className:"p",type:"submit",textContent:"Salvar"});
  const f=el("form",null,el("h2",{textContent:x?"Editar cliente":"Novo cliente"}),
   rot("Nome do cliente",nome),...(veNumeros?[rot("WhatsApp do cliente",tel)]:[]),
-  rot("Endereço",end),rot("Como chegar",como),
+  rot("Tipo de local",tipo),rot("Endereço",end),rot("Ponto de referência",como),
   rot("Nome do mestre de obra",mestre),...(veNumeros?[rot("WhatsApp do mestre de obra",mtel)]:[]),
   el("div",{className:"acoes"},salvar,el("button",{type:"button",textContent:"Cancelar",onclick:()=>x?verCliente(x):listaClientes()})));
  const id=x?.id||crypto.randomUUID();
@@ -171,7 +173,7 @@ function formCliente(x){
   if(!nome.value.trim()){aviso("Escreva o nome do cliente.");scrollTo(0,0);return}
   salvar.disabled=true;aviso();
   try{
-   ok(await sb.from("clientes").upsert({id,nome:nome.value.trim(),endereco:end.value.trim(),como_chegar:como.value.trim(),mestre_nome:mestre.value.trim()}).select());
+   ok(await sb.from("clientes").upsert({id,nome:nome.value.trim(),endereco:end.value.trim(),tipo:tipo.value,como_chegar:como.value.trim(),mestre_nome:mestre.value.trim()}).select());
    if(veNumeros)ok(await sb.from("contatos").upsert({cliente_id:id,telefone:tel.value.trim(),mestre_telefone:mtel.value.trim()}).select());
    abrirClientes({n:"cliDet",id});
   }catch(e){aviso("Não consegui guardar. Verifique a internet e tente de novo.");scrollTo(0,0);salvar.disabled=false}};
@@ -180,8 +182,8 @@ function formCliente(x){
 
 /* calculadora de material: só as medidas são digitadas; consumos, embalagens e perdas são fixos */
 const PADRAO={rl:1,rc:10,tr:10,pc:0.4,pd:1,pe:18,ac:3,ad:1,cc:1,cd:4,ce:18,xm:2,xp:1,xa:2,xc:1};
-const MEDIDAS=[["larg","Largura (m)"],["comp","Comprimento (m)"],["sobe","Subida na parede (cm)"]];
-let sistemaCalc="Manta",barra=20;
+const MEDIDAS=[["larg","Largura (m)"],["comp","Comprimento (m)"],["sobe","Rodapé (cm)"]];
+let sistemaCalc="Manta",barra=5;
 const num=v=>{const t=String(v).trim().replace(",",".");const n=Number(t);return t!==""&&n>=0&&isFinite(n)?n:NaN};
 const br=n=>n.toLocaleString("pt-BR",{maximumFractionDigits:2});
 const teto=n=>Math.ceil(n-1e-9);
